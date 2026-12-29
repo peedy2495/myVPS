@@ -35,7 +35,7 @@ class DeliveryTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.root = Path(self.directory.name)
-        secret = self.root / 'etc/msmtp/zoho-password'
+        secret = self.root / 'etc/msmtp/zoho.conf'
         secret.parent.mkdir(parents=True)
         secret.write_text('fixture-only')
         (self.root / 'var/lib').mkdir(parents=True)

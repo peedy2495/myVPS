@@ -53,7 +53,7 @@ fi
 
 cp -a "$source_dir/rootfs/." /
 install -d -m 0700 -o root -g root /etc/msmtp
-chmod 0600 /etc/msmtprc
+ln -sfn /etc/msmtp/zoho.conf /etc/msmtprc
 chmod 0755 /usr/local/sbin/vps-*
 install -d -m 0700 -o sysadmin -g sysadmin /home/sysadmin/.ssh
 cat "${keys[@]}" > /home/sysadmin/.ssh/authorized_keys

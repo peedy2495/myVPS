@@ -8,11 +8,8 @@ timeout 30
 syslog LOG_MAIL
 aliases /etc/aliases
 
-account zoho
+account default
 host smtp.zoho.eu
 port 587
 from peter@butzies.de
 user peter@butzies.de
-passwordeval /bin/cat /etc/msmtp/zoho-password
-
-account default : zoho

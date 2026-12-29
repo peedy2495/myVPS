@@ -1,0 +1,3 @@
+# /etc/msmtprc resolves to this locally generated, root-only configuration.
+# Native password configuration avoids external helper profile transitions.
+/etc/msmtp/zoho.conf r,

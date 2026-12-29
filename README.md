@@ -142,7 +142,11 @@ erforderliche Neustarts erfolgen manuell über das 1blu-Panel.
 
 Mailversand: `smtp.zoho.eu:587`, STARTTLS mit Zertifikatsprüfung, Benutzer und
 Absender `peter@butzies.de`. Das Passwort wird ausschließlich lokal in
-`/etc/msmtp/zoho-password` abgelegt (root, 0600; Verzeichnis 0700). Bei aktivierter
+`/etc/msmtp/zoho.conf` als native SMTP-Konfiguration abgelegt (root, 0600;
+Verzeichnis 0700). `/etc/msmtprc` verweist darauf. Im Repository liegt nur eine
+Vorlage ohne Passwort. Eine gezielte AppArmor-Regel erlaubt das Lesen dieser
+Datei; externe Passwort-Helfer sind für die Benachrichtigung nicht erforderlich.
+Bei aktivierter
 Zoho-Zwei-Faktor-Anmeldung ist gegebenenfalls ein App-Passwort nötig.
 
 Nach Paketänderungen und täglich gegen 09:00 Uhr prüft ein systemd-Dienst den

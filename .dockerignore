@@ -8,3 +8,5 @@ skills
 *.iso
 *.qcow2
 .env*
+**/zoho-password
+**/zoho.conf

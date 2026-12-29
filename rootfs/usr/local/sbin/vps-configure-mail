@@ -4,15 +4,12 @@ set -euo pipefail
 [[ $EUID == 0 ]] || { echo 'Run as root using su -.' >&2; exit 1; }
 umask 077
 install -d -m 0700 /etc/msmtp
-temporary=$(mktemp /etc/msmtp/.zoho-password.XXXXXX)
-trap 'rm -f "$temporary"; unset smtp_password' EXIT
-read -r -s -p 'Zoho SMTP-/App-Passwort: ' smtp_password
+trap 'unset smtp_password' EXIT
+IFS= read -r -s -p 'Zoho SMTP-/App-Passwort: ' smtp_password
 printf '\n'
 [[ -n $smtp_password ]] || { echo 'Empty password refused.' >&2; exit 1; }
-printf '%s\n' "$smtp_password" > "$temporary"
+printf '%s\n' "$smtp_password" | /usr/local/sbin/vps-write-mail-config
 unset smtp_password
-chmod 0600 "$temporary"
-mv -f "$temporary" /etc/msmtp/zoho-password
 printf 'From: peter@butzies.de\nTo: peter@butzies.de\nSubject: vps.butzies.de SMTP-Test\n\nZoho STARTTLS ist eingerichtet.\n' | msmtp -t
 systemctl start vps-restart-notify.service
 echo 'SMTP password saved locally; test message sent.'

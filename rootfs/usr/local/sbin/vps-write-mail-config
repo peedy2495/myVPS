@@ -1,0 +1,44 @@
+#!/usr/bin/python3
+"""Read an SMTP secret from stdin and atomically create the private native config."""
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+
+def render(template, secret):
+    if not secret or any(character in secret for character in '\r\n\x00'):
+        raise ValueError('A nonempty single-line SMTP password is required.')
+    escaped = secret.replace('\\', '\\\\').replace('"', '\\"')
+    return template.rstrip() + '\npassword "' + escaped + '"\n'
+
+
+def main():
+    if os.geteuid() != 0:
+        raise SystemExit('Run as root using su -.')
+    secret = sys.stdin.read()
+    if secret.endswith('\n'):
+        secret = secret[:-1]
+    text = render(Path('/usr/local/share/vps-install/msmtp.conf.template').read_text(), secret)
+    directory = Path('/etc/msmtp')
+    directory.mkdir(mode=0o700, exist_ok=True)
+    directory.chmod(0o700)
+    descriptor, temporary = tempfile.mkstemp(prefix='.zoho.conf.', dir=directory)
+    try:
+        with os.fdopen(descriptor, 'w') as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, directory / 'zoho.conf')
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (OSError, ValueError) as error:
+        print(f'SMTP configuration failed: {error}', file=sys.stderr)
+        sys.exit(1)

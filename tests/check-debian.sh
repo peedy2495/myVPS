@@ -6,6 +6,10 @@ bash scripts/configure-target.sh
 shellcheck scripts/*.sh rootfs/usr/local/sbin/vps-configure-mail tests/check-debian.sh
 python3 -B -m unittest discover -s tests -p 'test_*.py' -v
 debconf-set-selections --checkonly preseed.cfg
+debconf-set-selections preseed.cfg
+test "$(printf 'GET debian-installer/exit/halt\n' | debconf-communicate 2>/dev/null)" = '0 false'
+test "$(printf 'GET debian-installer/exit/poweroff\n' | debconf-communicate 2>/dev/null)" = '0 true'
+test "$(printf 'GET msmtp/apparmor\n' | debconf-communicate 2>/dev/null)" = '0 true'
 sshd -t
 sshd -T > /tmp/sshd-effective
 grep -qx 'port 22822' /tmp/sshd-effective
@@ -27,11 +31,17 @@ for path in ('/etc/containers/storage.conf', '/etc/containers/containers.conf',
     with open(path, 'rb') as stream:
         tomllib.load(stream)
 assert Path('/var/lib/systemd/linger/pangolin').exists()
-assert not Path('/etc/msmtp/zoho-password').exists()
+assert not Path('/etc/msmtp/zoho.conf').exists()
 assert 'group=su-admin root_only' in Path('/etc/pam.d/su').read_text()
 assert Path('/home/sysadmin/.ssh/authorized_keys').stat().st_mode & 0o777 == 0o600
 assert Path('/etc/msmtp').stat().st_mode & 0o777 == 0o700
 PY
 systemd-analyze verify /etc/systemd/system/vps-restart-notify.service \
     /etc/systemd/system/vps-restart-notify.timer /etc/systemd/system/tmp.mount
+apparmor_parser -Q -T /etc/apparmor.d/usr.bin.msmtp
+printf '%s\n' 'fixture p"ass\word' | /usr/local/sbin/vps-write-mail-config
+test "$(stat -c '%a' /etc/msmtp/zoho.conf)" = '600'
+msmtp --pretend fixture@example.invalid > /tmp/msmtp-pretend
+grep -q 'password = \*' /tmp/msmtp-pretend
+rm /etc/msmtp/zoho.conf
 echo 'Debian configuration checks passed.'

@@ -2,7 +2,7 @@
 Description=Mail pending restart requirements to the VPS administrator
 After=network-online.target
 Wants=network-online.target
-ConditionPathExists=/etc/msmtp/zoho-password
+ConditionPathExists=/etc/msmtp/zoho.conf
 
 [Service]
 Type=oneshot

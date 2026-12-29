@@ -21,7 +21,7 @@ def pending(report, reboot_marker=False):
 def main():
     if os.geteuid() != 0:
         raise SystemExit('Run as root.')
-    secret = Path('/etc/msmtp/zoho-password')
+    secret = Path('/etc/msmtp/zoho.conf')
     if not secret.is_file() or secret.stat().st_size == 0:
         print('SMTP is not configured; run vps-configure-mail.', file=sys.stderr)
         return 1
