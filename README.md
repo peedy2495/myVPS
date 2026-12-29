@@ -22,6 +22,9 @@ Im lokalen Checkout erzeugt dieser Befehl eine Bootzeile mit festem Commit:
 sh scripts/install-command.sh
 ```
 
+Die [freigegebene Bootzeile](docs/INSTALL-BOOT.txt) kann auch direkt aus diesem
+Repository kopiert werden. Ihr Commit ist im [Prüfbericht](docs/REVIEW.md) genannt.
+
 Sie enthält `auto=true priority=high netcfg/disable_autoconfig=true` sowie die
 HTTPS-Adresse der `preseed.cfg` unter dem vollständigen Git-Commit. **Keine
 Branch-URL wie `main` verwenden.** Die Datei und alle später geladenen Skripte
@@ -117,6 +120,19 @@ abhängig. Quadlet-Dateien kommen später nach:
 /srv/pangolin/.config/containers/systemd/
 ```
 
+Verwaltung als root nach `su -`, ohne interaktiven Login des Dienstbenutzers:
+
+```sh
+uid=$(id -u pangolin)
+runuser -u pangolin -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+  DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+  sh -c 'cd "$HOME" && exec systemctl --user status'
+```
+
+Für direkte Podman-Aufrufe denselben Kontext mit `cd "$HOME"` verwenden, etwa
+`exec podman info`. Ein für `pangolin` unzugängliches Arbeitsverzeichnis wie
+`/root` kann sonst den Rootless-Aufruf verhindern.
+
 Die vorbereitete Firewall leitet TCP 80 nach 8080 und TCP 443 nach 8443 um.
 Der spätere rootless Stack veröffentlicht daher die internen Webports auf
 **Hostport 8080 bzw. 8443**; UDP 51820 und 21820 werden unverändert veröffentlicht.
@@ -124,6 +140,9 @@ So muss `net.ipv4.ip_unprivileged_port_start` nicht global abgesenkt werden.
 
 Containerlogging verwendet journald. Images sollen später auf überprüfte Versionen
 oder Digests festgelegt werden; kein automatisches Container-Update ist aktiviert.
+Container erhalten beim Deployment passende Speicher-/Prozesslimits und nur die
+nachweislich benötigten Capabilities; schreibgeschützte Root-Dateisysteme sind
+vorzuziehen, soweit die jeweilige Komponente sie unterstützt.
 Die spätere Installation muss Gerbil/WireGuard, Quell-IP-Erhaltung, Zertifikate,
 Subdomain-/Pfadrouting und Neustartfestigkeit zusammen testen. Unterpfade setzen
 zusätzlich voraus, dass die jeweilige Anwendung einen URL-Präfix unterstützt.
