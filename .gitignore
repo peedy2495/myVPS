@@ -1,0 +1,14 @@
+/pwds/
+/.agents/
+/artifacts/
+/skills
+*.qcow2
+*.iso
+*.raw
+*.img
+*.pem
+*.key
+.env
+.env.*
+__pycache__/
+*.pyc

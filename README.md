@@ -1,0 +1,179 @@
+# vps.butzies.de
+
+Debian-13-Autoinstallation für einen 1blu Eco VPS mit 2 CPU-Kernen, 4 GB RAM
+und einer leeren VirtIO-SSD `/dev/vda` mit 64 GB. Die Konfiguration bereitet
+eine spätere Pangolin-Installation mit Podman und systemd vor.
+
+**Die Installation löscht `/dev/vda` vollständig. Nicht auf einem bestehenden
+System ausführen.** Es werden keine Pangolin-Images geladen oder Container gestartet.
+
+## Installation
+
+Die [aktuelle Debian-13-Netinst](https://www.debian.org/download.html) verwenden.
+ISO-Prüfsumme und Signatur nach der Debian-Anleitung prüfen. In der 1blu-Konsole
+das Installationsmenü öffnen und die Bootzeile bearbeiten: bei BIOS normalerweise
+mit `Tab`, bei UEFI mit `e`. Die folgenden Argumente an die Linux-Bootzeile anhängen.
+Den vorhandenen Kernel-/Initrd-Aufruf beibehalten.
+
+Im lokalen Checkout erzeugt dieser Befehl eine Bootzeile mit festem Commit:
+
+```sh
+sh scripts/install-command.sh
+```
+
+Sie enthält `auto=true priority=high netcfg/disable_autoconfig=true` sowie die
+HTTPS-Adresse der `preseed.cfg` unter dem vollständigen Git-Commit. **Keine
+Branch-URL wie `main` verwenden.** Die Datei und alle später geladenen Skripte
+stammen dadurch aus demselben ausgewählten Commit.
+
+1. Über die VNC-/Remote-Konsole booten.
+2. IPv4-Adresse, Netzmaske/Präfix, Gateway und DNS manuell eingeben. Dafür werden
+   die konkreten Angaben aus dem 1blu-Panel benötigt; keine Werte raten.
+3. Root-Passwort und Passwort für `sysadmin` jeweils interaktiv eingeben und
+   bestätigen. Beide müssen gesetzt werden. Sie werden weder von GitHub geladen
+   noch nach GitHub übertragen.
+4. Installation durchlaufen lassen. Fehler bei der abschließenden Konfiguration
+   nicht überspringen, sondern in der Installer-Konsole prüfen.
+5. Die Installation fährt das System herunter und startet es **nicht neu**.
+   Im 1blu-Panel auf Booten von Festplatte umstellen, ISO auswerfen und starten.
+
+Danach:
+
+```sh
+ssh -p 22822 sysadmin@vps.butzies.de
+su -
+vps-configure-mail
+```
+
+DNS muss für den SSH-Aufruf bereits auf die VPS-IPv4 zeigen; andernfalls zuerst
+die IPv4-Adresse verwenden. Den neuen SSH-Hostkey vor dem ersten Login über die
+1blu-Konsole vergleichen. `vps-configure-mail` fragt das Zoho-SMTP-/App-Passwort
+verdeckt ab und sendet eine Testmail. Der Mailversand ist vorher noch nicht aktiv.
+
+## Speicheraufteilung
+
+GPT, separate Dateisysteme und feste LVM-Größen. Angaben sind gerundete GiB;
+der Debian-Installer rechnet in dezimalen MB, LVM rundet auf Extents.
+
+| Dateisystem | Größe | Zweck |
+|---|---:|---|
+| BIOS-Bootpartition | 1 MB | GRUB auf BIOS mit GPT |
+| EFI-Systempartition | 512 MiB | UEFI; wird für beide Bootvarianten reserviert |
+| `/boot` | 1 GiB | Kernel und Bootloader |
+| `/` | 10 GiB | Betriebssystem und kleine Admin-Benutzerverzeichnisse |
+| `/var` | 6 GiB | Paketverwaltung, Cache, Spool und sonstiger Zustand |
+| `/var/log` | 3 GiB | Journal und reguläre Logs |
+| `/var/log/audit` | 1 GiB | Auditdaten |
+| `/var/tmp` | 1 GiB | Persistente temporäre Dateien |
+| Swap | 2 GiB | Speicherdruck abfedern, keine Hibernation |
+| `/srv` | 28 GiB | Sämtliche Podman-Images, Layer, Volumes und Anwendungsdaten |
+| Freie LVM-Reserve | etwa 7 GiB | Spätere gezielte Vergrößerung |
+
+`/tmp` ist zusätzlich ein auf 512 MiB begrenztes tmpfs. Nicht privilegierte
+Containerdaten liegen in `/srv/pangolin`, ein vorbereiteter rootful Ersatzpfad
+in `/srv/containers/storage`. Logs und Auditdaten haben `nodev,nosuid,noexec`,
+`/srv` hat `nodev,nosuid`, bleibt aber ausführbar für Container-Images.
+
+Das Journal ist auf 512 MiB und 14 Tage begrenzt, mit Rate-Limit und 1 GiB
+freizuhaltendem Platz im Log-Dateisystem. Auditlogs rotieren mit bis zu acht
+32-MiB-Dateien. Dateilog-Rotation ist keine harte Echtzeitgrenze; die separaten
+Dateisysteme begrenzen die Auswirkungen zusätzlich. Anwendungsinterne Dateilogs
+müssen beim späteren Deployment ebenfalls begrenzt werden.
+
+## Zugriff und Firewall
+
+- SSH: IPv4, TCP **22822**, nur `sysadmin`, ausschließlich Public Key.
+- Kein Root-SSH, keine Passwort-/Keyboard-Interactive-Authentifizierung und kein sudo.
+- `su -` zu root ist für nicht privilegierte Benutzer auf die Gruppe `su-admin`
+  begrenzt; Mitglied ist `sysadmin`. Root-Login an der 1blu-Konsole bleibt möglich.
+- Beide Public Keys aus `ssh/` werden übernommen. Nicht vom Debian-OpenSSH
+  unterstützte Schlüsseltypen werden ignoriert. Der normale Ed25519-Key muss
+  daher verfügbar bleiben; für den Hybrid-Key werden keine Fremdpakete installiert.
+- nftables: Eingang und Forwarding standardmäßig gesperrt, Ausgang erlaubt;
+  Loopback, bestehende Verbindungen sowie notwendiges ICMP/ICMPv6 erlaubt.
+- Freigegeben sind TCP **80, 443, 22822** und UDP **51820, 21820**.
+- Direkte Zugriffe auf interne Webports **8080/8443** bleiben gesperrt.
+
+IPv4 wird im Installer konfiguriert. IPv6 wird nicht pauschal im Kernel deaktiviert,
+aber es wird kein öffentliches IPv6-Netz eingerichtet und SSH lauscht nur auf IPv4.
+Die Firewall regelt beide Protokollfamilien. Bei späterer IPv6-Aktivierung müssen
+DNS, Routing und veröffentlichte Containeradressen mitgeprüft werden.
+
+## Pangolin später installieren
+
+Der gesperrte Dienstbenutzer `pangolin` besitzt ein eigenes Home unter `/srv` und
+Sub-UID-/Sub-GID-Bereiche für Rootless-Container. systemd-Lingering ist vorbereitet.
+Die User-systemd-Instanz ist vom erfolgreichen Start der Firewall und `/srv`
+abhängig. Quadlet-Dateien kommen später nach:
+
+```text
+/srv/pangolin/.config/containers/systemd/
+```
+
+Die vorbereitete Firewall leitet TCP 80 nach 8080 und TCP 443 nach 8443 um.
+Der spätere rootless Stack veröffentlicht daher die internen Webports auf
+**Hostport 8080 bzw. 8443**; UDP 51820 und 21820 werden unverändert veröffentlicht.
+So muss `net.ipv4.ip_unprivileged_port_start` nicht global abgesenkt werden.
+
+Containerlogging verwendet journald. Images sollen später auf überprüfte Versionen
+oder Digests festgelegt werden; kein automatisches Container-Update ist aktiviert.
+Die spätere Installation muss Gerbil/WireGuard, Quell-IP-Erhaltung, Zertifikate,
+Subdomain-/Pfadrouting und Neustartfestigkeit zusammen testen. Unterpfade setzen
+zusätzlich voraus, dass die jeweilige Anwendung einen URL-Präfix unterstützt.
+
+**Rootless ist vorbereitet, aber ein funktionierender Pangolin-Stack ist damit noch
+nicht nachgewiesen.** Falls einzelne Komponenten rootful benötigt werden, muss die
+Firewall einschließlich der Webport-Weiterleitung und gegebenenfalls Forwarding
+gezielt angepasst werden. Kein `--privileged`, kein globales Freigeben von Forwarding
+und kein Docker-Socket als pauschale Problemlösung.
+
+## Updates und Mail
+
+Debian-Paketupdates laufen automatisch. Dienste dürfen durch Paketverwaltung und
+needrestart neu gestartet werden. Automatische **Systemneustarts sind deaktiviert**;
+erforderliche Neustarts erfolgen manuell über das 1blu-Panel.
+
+Mailversand: `smtp.zoho.eu:587`, STARTTLS mit Zertifikatsprüfung, Benutzer und
+Absender `peter@butzies.de`. Das Passwort wird ausschließlich lokal in
+`/etc/msmtp/zoho-password` abgelegt (root, 0600; Verzeichnis 0700). Bei aktivierter
+Zoho-Zwei-Faktor-Anmeldung ist gegebenenfalls ein App-Passwort nötig.
+
+Nach Paketänderungen und täglich gegen 09:00 Uhr prüft ein systemd-Dienst den
+Neustartbedarf. Neue Meldungen werden sofort, unveränderte frühestens nach
+24 Stunden erneut versandt. Fehlgeschlagene Zustellungen werden nicht als
+erfolgreich markiert. Updates laufen auch bei SMTP-Problemen weiter.
+
+Prüfbefehle nach dem ersten Start:
+
+```sh
+sshd -t
+sshd -T
+nft list ruleset
+findmnt
+vgs
+systemctl status nftables ssh auditd
+systemctl list-timers vps-restart-notify.timer apt-daily-upgrade.timer
+journalctl -u vps-restart-notify.service
+```
+
+## Lokale Prüfung
+
+Die Tests laufen ausschließlich auf einem wegwerfbaren Debian-Container:
+
+```sh
+docker build -f tests/Dockerfile -t myvps-check:local .
+docker run --rm --network none --cap-add NET_ADMIN myvps-check:local
+```
+
+Sie prüfen unter anderem Shell-Syntax, Preseed-Syntax, effektive SSH-/APT-Werte,
+nftables-Syntax und das Benachrichtigungsverhalten ohne echte Mails. Ein lokaler
+VM-Test ist zusätzlich nötig, um Passwortdialoge, Partitionierung und den
+vollständigen Installerablauf zu prüfen. Siehe [Prüfbericht](docs/REVIEW.md).
+
+## Quellen
+
+- [Debian: Preseeding](https://www.debian.org/releases/trixie/amd64/apbs04.en.html)
+- [Pangolin: Containerkonfiguration](https://docs.pangolin.net/self-host/manual/docker-compose)
+- [Pangolin: Netzwerk und Ports](https://docs.pangolin.net/self-host/dns-and-networking)
+- [Podman: Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html)
+- [Debian: needrestart](https://manpages.debian.org/trixie/needrestart/needrestart.1.en.html)

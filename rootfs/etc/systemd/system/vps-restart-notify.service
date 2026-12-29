@@ -1,0 +1,19 @@
+[Unit]
+Description=Mail pending restart requirements to the VPS administrator
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/msmtp/zoho-password
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vps-restart-notify
+UMask=0077
+StateDirectory=vps-restart-notify
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+TimeoutStartSec=5min
+# needrestart must inspect host processes, executable paths and mount namespaces.
+# Do not add PrivateUsers, ProtectProc or strip its required inspection capabilities.

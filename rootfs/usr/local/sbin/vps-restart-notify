@@ -1,0 +1,72 @@
+#!/usr/bin/python3
+"""Report pending restarts, without performing any restart or reboot."""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+
+def pending(report, reboot_marker=False):
+    """Kernel 1=current, 2/3=upgrade; microcode 0=unknown, 1=current, 2=old."""
+    return reboot_marker or bool(re.search(
+        r"^NEEDRESTART-(?:KSTA: [23]|UCSTA: 2|SVC: .+|SESS: .+|CONT: .+)$",
+        report, re.MULTILINE))
+
+
+def main():
+    if os.geteuid() != 0:
+        raise SystemExit('Run as root.')
+    secret = Path('/etc/msmtp/zoho-password')
+    if not secret.is_file() or secret.stat().st_size == 0:
+        print('SMTP is not configured; run vps-configure-mail.', file=sys.stderr)
+        return 1
+    state_dir = Path('/var/lib/vps-restart-notify')
+    state_dir.mkdir(mode=0o700, exist_ok=True)
+    with (state_dir / 'lock').open('w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        result = subprocess.run(['/usr/sbin/needrestart', '-b'],
+                                env={**os.environ, 'LC_ALL': 'C'},
+                                text=True, capture_output=True, check=True, timeout=180)
+        report = result.stdout
+        marker = Path('/run/reboot-required').exists()
+        state_file = state_dir / 'state.json'
+        if not pending(report, marker):
+            state_file.unlink(missing_ok=True)
+            return 0
+        digest = hashlib.sha256((str(marker) + report).encode()).hexdigest()
+        try:
+            previous = json.loads(state_file.read_text())
+        except (FileNotFoundError, ValueError):
+            previous = {}
+        now = time.time()
+        if previous.get('digest') == digest and now - previous.get('sent_at', 0) < 86400:
+            return 0
+        message = (
+            'From: peter@butzies.de\nTo: peter@butzies.de\n'
+            'Subject: vps.butzies.de - Neustartbedarf\n'
+            'MIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\n\n'
+            'Es stehen Dienst- oder Systemneustarts aus.\n'
+            'Ein erforderlicher Systemneustart muss ueber das 1blu-Panel erfolgen.\n'
+            'Diese Benachrichtigung startet nichts neu.\n\n'
+            f'/run/reboot-required: {marker}\n\n{report}'
+        )
+        subprocess.run(['/usr/bin/msmtp', '-t'], input=message, text=True,
+                       check=True, timeout=60)
+        temporary = state_dir / 'state.tmp'
+        temporary.write_text(json.dumps({'digest': digest, 'sent_at': now}) + '\n')
+        temporary.chmod(0o600)
+        temporary.replace(state_file)
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f'Restart notification failed: {error}', file=sys.stderr)
+        sys.exit(1)

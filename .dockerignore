@@ -1,0 +1,10 @@
+.git
+.agents
+artifacts
+pwds
+skills
+**/__pycache__
+**/*.pyc
+*.iso
+*.qcow2
+.env*

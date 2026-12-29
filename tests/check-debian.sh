@@ -1,0 +1,36 @@
+#!/bin/bash
+# Only run inside the disposable tests/Dockerfile container.
+set -euo pipefail
+cd /src
+bash scripts/configure-target.sh
+shellcheck scripts/*.sh rootfs/usr/local/sbin/vps-configure-mail tests/check-debian.sh
+python3 -B -m unittest discover -s tests -p 'test_*.py' -v
+debconf-set-selections --checkonly preseed.cfg
+sshd -t
+sshd -T > /tmp/sshd-effective
+grep -qx 'port 22822' /tmp/sshd-effective
+grep -qx 'permitrootlogin no' /tmp/sshd-effective
+grep -qx 'passwordauthentication no' /tmp/sshd-effective
+grep -qx 'authenticationmethods publickey' /tmp/sshd-effective
+grep -qx 'allowusers sysadmin' /tmp/sshd-effective
+nft --check --file /etc/nftables.conf
+apt-config dump > /tmp/apt-effective
+grep -q 'Unattended-Upgrade::Automatic-Reboot "false"' /tmp/apt-effective
+grep -q 'Unattended-Upgrade::Automatic-Reboot-WithUsers "false"' /tmp/apt-effective
+perl -c /etc/needrestart/conf.d/90-vps.conf
+python3 - <<'PY'
+from pathlib import Path
+import tomllib
+for path in ('/etc/containers/storage.conf', '/etc/containers/containers.conf',
+             '/srv/pangolin/.config/containers/storage.conf'):
+    with open(path, 'rb') as stream:
+        tomllib.load(stream)
+assert Path('/var/lib/systemd/linger/pangolin').exists()
+assert not Path('/etc/msmtp/zoho-password').exists()
+assert 'group=su-admin root_only' in Path('/etc/pam.d/su').read_text()
+assert Path('/home/sysadmin/.ssh/authorized_keys').stat().st_mode & 0o777 == 0o600
+assert Path('/etc/msmtp').stat().st_mode & 0o777 == 0o700
+PY
+systemd-analyze verify /etc/systemd/system/vps-restart-notify.service \
+    /etc/systemd/system/vps-restart-notify.timer /etc/systemd/system/tmp.mount
+echo 'Debian configuration checks passed.'

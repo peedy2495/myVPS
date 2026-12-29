@@ -1,0 +1,16 @@
+name: Debian configuration
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build disposable Debian test environment
+        run: docker build -f tests/Dockerfile -t myvps-check:ci .
+      - name: Check installer and security configuration
+        run: docker run --rm --network none --cap-add NET_ADMIN myvps-check:ci
