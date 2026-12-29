@@ -30,6 +30,25 @@ for key in "${keys[@]}"; do
 done
 (( supported > 0 )) || { echo 'No supported public key found.' >&2; exit 1; }
 
+# partman expands its final LV. A temporary, empty LV receives that surplus;
+# release exactly that LV to leave genuinely free VG extents, not a larger /srv.
+if [[ -b /dev/vg_vps/reserve ]]; then
+    reserve_source=$(findmnt --noheadings --raw --mountpoint /reserve --output SOURCE)
+    [[ $(readlink -f -- "$reserve_source") == $(readlink -f /dev/vg_vps/reserve) ]] || {
+        echo 'Unexpected reserve mount; refusing to remove a logical volume.' >&2
+        exit 1
+    }
+    umount -- /reserve
+    python3 - <<'PY'
+from pathlib import Path
+path = Path('/etc/fstab')
+path.write_text('\n'.join(line for line in path.read_text().splitlines()
+                          if not (len(line.split()) >= 2 and line.split()[1] == '/reserve')) + '\n')
+PY
+    lvremove --yes /dev/vg_vps/reserve
+    rmdir /reserve
+fi
+
 cp -a "$source_dir/rootfs/." /
 install -d -m 0700 -o root -g root /etc/msmtp
 chmod 0600 /etc/msmtprc

@@ -14,3 +14,5 @@ jobs:
         run: docker build -f tests/Dockerfile -t myvps-check:ci .
       - name: Check installer and security configuration
         run: docker run --rm --network none --cap-add NET_ADMIN myvps-check:ci
+      - name: Check network access and su restrictions
+        run: python3 tests/check-network.py --image myvps-check:ci

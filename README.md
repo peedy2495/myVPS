@@ -13,7 +13,8 @@ Die [aktuelle Debian-13-Netinst](https://www.debian.org/download.html) verwenden
 ISO-Prüfsumme und Signatur nach der Debian-Anleitung prüfen. In der 1blu-Konsole
 das Installationsmenü öffnen und die Bootzeile bearbeiten: bei BIOS normalerweise
 mit `Tab`, bei UEFI mit `e`. Die folgenden Argumente an die Linux-Bootzeile anhängen.
-Den vorhandenen Kernel-/Initrd-Aufruf beibehalten.
+Den vorhandenen Kernel-/Initrd-Aufruf beibehalten; die Argumente vor einem
+gegebenenfalls vorhandenen abschließenden `---` ergänzen.
 
 Im lokalen Checkout erzeugt dieser Befehl eine Bootzeile mit festem Commit:
 
@@ -68,6 +69,12 @@ der Debian-Installer rechnet in dezimalen MB, LVM rundet auf Extents.
 | Swap | 2 GiB | Speicherdruck abfedern, keine Hibernation |
 | `/srv` | 28 GiB | Sämtliche Podman-Images, Layer, Volumes und Anwendungsdaten |
 | Freie LVM-Reserve | etwa 7 GiB | Spätere gezielte Vergrößerung |
+
+Der Installer verwendet kurzzeitig ein zusätzliches, leeres Volume `/reserve`,
+weil partman den Restplatz dem letzten Volume zuweist. Die Abschlusskonfiguration
+hängt genau dieses Dateisystem aus, entfernt dessen fstab-Eintrag und gibt das
+Volume frei. Es verbleibt kein `/reserve`-Mount und die Reserve liegt danach
+als freie Extents in `vg_vps`.
 
 `/tmp` ist zusätzlich ein auf 512 MiB begrenztes tmpfs. Nicht privilegierte
 Containerdaten liegen in `/srv/pangolin`, ein vorbereiteter rootful Ersatzpfad
@@ -163,10 +170,13 @@ Die Tests laufen ausschließlich auf einem wegwerfbaren Debian-Container:
 ```sh
 docker build -f tests/Dockerfile -t myvps-check:local .
 docker run --rm --network none --cap-add NET_ADMIN myvps-check:local
+python3 tests/check-network.py
 ```
 
 Sie prüfen unter anderem Shell-Syntax, Preseed-Syntax, effektive SSH-/APT-Werte,
-nftables-Syntax und das Benachrichtigungsverhalten ohne echte Mails. Ein lokaler
+nftables-Syntax und das Benachrichtigungsverhalten ohne echte Mails. Der Netzwerk-
+test startet kurz einen weiteren lokalen Container ohne veröffentlichte Hostports
+und prüft Portweiterleitungen, SSH-Anmeldung und die su-Beschränkung. Ein lokaler
 VM-Test ist zusätzlich nötig, um Passwortdialoge, Partitionierung und den
 vollständigen Installerablauf zu prüfen. Siehe [Prüfbericht](docs/REVIEW.md).
 
