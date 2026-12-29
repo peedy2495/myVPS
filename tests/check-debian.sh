@@ -2,6 +2,15 @@
 # Only run inside the disposable tests/Dockerfile container.
 set -euo pipefail
 cd /src
+# Remmina can send a trailing newline as Enter. Check the exact clipboard bytes
+# and keep both documented installation paths pinned to the same revision.
+url=$(<docs/INSTALL-URL.txt)
+[[ $url =~ ^https://raw\.githubusercontent\.com/peedy2495/myVPS/([0-9a-f]{40})/preseed\.cfg$ ]]
+revision=${BASH_REMATCH[1]}
+printf '%s' "$url" | cmp - docs/INSTALL-URL.txt
+grep -Fxq "$url" README.md
+grep -Fq "$revision" docs/REVIEW.md
+sh scripts/install-command.sh "$revision" | cmp - docs/INSTALL-BOOT.txt
 bash scripts/configure-target.sh
 shellcheck scripts/*.sh rootfs/usr/local/sbin/vps-configure-mail tests/check-debian.sh
 python3 -B -m unittest discover -s tests -p 'test_*.py' -v

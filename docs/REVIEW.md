@@ -2,12 +2,32 @@
 
 Abgeschlossen am 29.12.2026. Installationsstand:
 `b5b27dae94276088ecabdcace985f39eeda1914c`.
-Die freigegebene Bootzeile ist in [INSTALL-BOOT.txt](INSTALL-BOOT.txt) hinterlegt.
+Für **Advanced options → Automated install** ist die
+[reine URL](INSTALL-URL.txt) vorgesehen. Die [alternativen Bootparameter](INSTALL-BOOT.txt)
+verweisen auf denselben Commit.
 
 Die zusätzliche Code- und Konfigurationsprüfung ergab nach den unten beschriebenen
 Korrekturen keine offenen blockierenden Befunde für die Vorbereitung des VPS.
 
-## Nachweise
+## Start über das BIOS-Menü
+
+In einer separaten lokalen VM wurde Debian 13.8 Netinst direkt von der ISO
+über **Advanced options → Automated install** gestartet. Die Bootzeile blieb
+unverändert. Der Menüeintrag setzt `auto=true priority=critical`. Im Feld
+**Location of initial preconfiguration file** wurde nur die HTTPS-Adresse aus
+[INSTALL-URL.txt](INSTALL-URL.txt) eingegeben.
+
+Debian übernahm die vollständige URL in `preseed/url` und wechselte auf die
+deutsche Oberfläche und Tastaturbelegung. Nach Eingabe und Bestätigung des
+Root-Testpassworts erschien die Passwortfrage für den neuen Benutzer.
+In der Installer-Konsole wurde `passwd/username=sysadmin` geprüft.
+
+Dieser Test endete vor der Partitionierung. Die VM bezog ihre Netzwerkkonfiguration
+per DHCP. Der manuelle IPv4-Dialog vor der URL-Eingabe wurde an der 1blu-Konsole
+beobachtet. Die Übertragung über Remmina und die Korrektur von `?` zu `/` wurden
+in der VM nicht getestet.
+
+## Weitere Nachweise
 
 | Prüfung | Ergebnis |
 |---|---|
@@ -73,12 +93,12 @@ Der VM-Lauf diente auch der Fehleranalyse. Korrekturen wurden gezielt im
 Installer-Chroot und im gestarteten System nachgetestet; nach den letzten kleinen
 Preseed-Ergänzungen wurde kein weiterer vollständiger Installationslauf von einer
 leeren Platte wiederholt. Die Abschaltentscheidung wurde separat am nativen
-Installer-Code geprüft. Die serielle Testoberfläche verwendete Englisch;
-die produktive Bootzeile wählt Deutsch.
+Installer-Code geprüft. Der serielle Testlauf verwendete Englisch. Der separate
+Menütest bestätigte die Umstellung auf Deutsch nach dem Abruf der Preseed-Datei.
 
-Es gab keine Installation auf dem echten 1blu-VPS und keinen gesonderten UEFI-
-Bootversuch. Pangolin/Gerbil/Traefik sind gemäß Auftrag noch nicht installiert;
-deren Integration, Tunnel, HTTPS-Zertifikate und Pfadrouting sind später zu prüfen.
+Eine abgeschlossene Installation auf dem 1blu-VPS und ein UEFI-Bootversuch
+sind nicht nachgewiesen. Pangolin, Gerbil und Traefik werden erst später
+installiert. Dann sind Integration, Tunnel, HTTPS-Zertifikate und Pfadrouting zu prüfen.
 Für den echten Zoho-Versand fehlt noch das erst auf dem VPS einzugebende Passwort.
 
 Passwörter, Passwort-Hashes, private Schlüssel und lokale Testartefakte sind nicht

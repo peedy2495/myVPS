@@ -7,41 +7,60 @@ eine spätere Pangolin-Installation mit Podman und systemd vor.
 **Die Installation löscht `/dev/vda` vollständig. Nicht auf einem bestehenden
 System ausführen.** Es werden keine Pangolin-Images geladen oder Container gestartet.
 
-## Installation
+## Installation über Remmina und das 1blu-Bootmenü
 
-Die [aktuelle Debian-13-Netinst](https://www.debian.org/download.html) verwenden.
-ISO-Prüfsumme und Signatur nach der Debian-Anleitung prüfen. In der 1blu-Konsole
-das Installationsmenü öffnen und die Bootzeile bearbeiten: bei BIOS normalerweise
-mit `Tab`, bei UEFI mit `e`. Die folgenden Argumente an die Linux-Bootzeile anhängen.
-Den vorhandenen Kernel-/Initrd-Aufruf beibehalten; die Argumente vor einem
-gegebenenfalls vorhandenen abschließenden `---` ergänzen.
+1. Die [Debian-13-Netinst](https://www.debian.org/download.html) prüfen
+   (Signatur und Prüfsumme), im 1blu-Panel einlegen und den VPS von der ISO starten.
+2. In Remmina **Advanced options → Automated install** wählen und mit
+   **Enter** starten. Die Bootzeile kann unverändert bleiben.
+3. **Configure network manually** wählen. Statische IPv4-Adresse, Netzmaske
+   bzw. Präfix, Gateway und DNS aus dem 1blu-Panel eintragen. Das Netzwerk
+   muss bereits funktionieren, damit Debian die Konfiguration laden kann.
+   Falls abgefragt, als Rechnernamen `vps` und als Domain `butzies.de` angeben.
+4. In **Location of initial preconfiguration file** ausschließlich die
+   [Preseed-URL](docs/INSTALL-URL.txt) einfügen. Das Feld erwartet die Adresse
+   ohne `preseed/url=` und ohne zusätzliche Bootparameter.
 
-Im lokalen Checkout erzeugt dieser Befehl eine Bootzeile mit festem Commit:
-
-```sh
-sh scripts/install-command.sh
+```text
+https://raw.githubusercontent.com/peedy2495/myVPS/b5b27dae94276088ecabdcace985f39eeda1914c/preseed.cfg
 ```
 
-Die [freigegebene Bootzeile](docs/INSTALL-BOOT.txt) kann auch direkt aus diesem
-Repository kopiert werden. Ihr Commit ist im [Prüfbericht](docs/REVIEW.md) genannt.
+**Vor Enter die vollständige URL prüfen.** Bei einem Tippfehler die Eingabe
+korrigieren. Die URL legt den [geprüften Stand](docs/REVIEW.md) der Konfiguration
+und aller Installationsskripte fest. Keine Adresse mit `main` verwenden.
+Die anschließende Partitionierung löscht **`/dev/vda` ohne weitere Rückfrage**.
 
-Sie enthält `auto=true priority=high netcfg/disable_autoconfig=true` sowie die
-HTTPS-Adresse der `preseed.cfg` unter dem vollständigen Git-Commit. **Keine
-Branch-URL wie `main` verwenden.** Die Datei und alle später geladenen Skripte
-stammen dadurch aus demselben ausgewählten Commit.
+### URL mit Remmina einfügen
 
-1. Über die VNC-/Remote-Konsole booten.
-2. IPv4-Adresse, Netzmaske/Präfix, Gateway und DNS manuell eingeben. Dafür werden
-   die konkreten Angaben aus dem 1blu-Panel benötigt; keine Werte raten.
-3. Root-Passwort und Passwort für `sysadmin` jeweils interaktiv eingeben und
-   bestätigen. Beide müssen gesetzt werden. Sie werden weder von GitHub geladen
-   noch nach GitHub übertragen.
-4. Installation durchlaufen lassen. Fehler bei der abschließenden Konfiguration
-   nicht überspringen, sondern in der Installer-Konsole prüfen.
-5. Die Installation fährt das System herunter und startet es **nicht neu**.
-   Im 1blu-Panel auf Booten von Festplatte umstellen, ISO auswerfen und starten.
+Unter Wayland kopiert dieser Befehl im lokalen Projektverzeichnis die Adresse
+ohne abschließenden Zeilenumbruch in die Zwischenablage.
 
-Danach:
+```sh
+wl-copy < docs/INSTALL-URL.txt
+```
+
+Im Tastaturmenü von Remmina **Inhalt der Zwischenablage als Tastenschläge senden**
+(*Send clipboard content as keystrokes*) wählen. Im URL-Dialog verwendet Debian
+noch die US-Belegung.
+
+**Wenn aus `/` ein `?` wird**, zuerst die Divisionstaste auf dem Ziffernblock
+ausprobieren. Alternativ lokal unter **GNOME → Einstellungen → Tastatur →
+Eingabequellen** Englisch (USA) hinzufügen, auswählen und die URL in das
+geleerte Feld erneut einfügen. Vor dem Bestätigen besonders auf `https://`,
+`peedy2495` und die Groß-/Kleinschreibung von `myVPS` achten.
+
+### Passwörter und erster Start
+
+1. Nach dem Laden der Preseed-Datei wechselt Debian auf Deutsch. Falls lokal
+   auf US umgeschaltet wurde, vor der Passworteingabe wieder Deutsch wählen.
+   Die Passwörter für `root` und `sysadmin` direkt im Installer eingeben und
+   jeweils bestätigen. Beide müssen gesetzt sein. Sie bleiben außerhalb von Git.
+2. Installation durchlaufen lassen. Bei einer Fehlermeldung die abschließende
+   Konfiguration in der Installer-Konsole prüfen und den Fehler beheben.
+3. Der Installer schaltet den VPS aus. Im 1blu-Panel die ISO auswerfen,
+   die Festplatte als Bootmedium wählen und den VPS manuell starten.
+4. Den SSH-Hostkey über die 1blu-Konsole vergleichen. Falls der DNS-Eintrag
+   noch fehlt, beim ersten Login die statische IPv4-Adresse verwenden.
 
 ```sh
 ssh -p 22822 sysadmin@vps.butzies.de
@@ -49,10 +68,28 @@ su -
 vps-configure-mail
 ```
 
-DNS muss für den SSH-Aufruf bereits auf die VPS-IPv4 zeigen; andernfalls zuerst
-die IPv4-Adresse verwenden. Den neuen SSH-Hostkey vor dem ersten Login über die
-1blu-Konsole vergleichen. `vps-configure-mail` fragt das Zoho-SMTP-/App-Passwort
-verdeckt ab und sendet eine Testmail. Der Mailversand ist vorher noch nicht aktiv.
+`vps-configure-mail` fragt das Zoho-SMTP-/App-Passwort verdeckt ab und
+sendet eine Testmail. Der Mailversand ist vorher noch nicht aktiv.
+
+### Alternative bei automatischer Netzwerkkonfiguration
+
+Falls Debian per DHCP eine Adresse übernimmt und die manuelle Einrichtung
+überspringt, lässt sich die statische Eingabe über die Bootzeile erzwingen.
+Im Hauptmenü **Install** markieren, bei BIOS **Tab** drücken, bei UEFI **e**
+und die `linux`-Zeile bearbeiten. Die [Bootparameter](docs/INSTALL-BOOT.txt)
+vor `---` einsetzen. Kernel und Initrd beibehalten. Mit **Enter** (BIOS)
+oder **F10** (UEFI) starten. Die URL ist dabei schon enthalten.
+
+| Einstellung | Menüweg über „Automated install“ |
+|---|---|
+| `auto=true`, `priority=critical` | Setzt der Menüeintrag. Beide Passwortdialoge erscheinen auch mit dieser Priorität. |
+| `netcfg/disable_autoconfig=true` | Entfällt, wenn das Netz bereits manuell eingerichtet wurde. |
+| `locale`, `keymap`, `hostname`, `domain` | Die Preseed-Datei enthält die Werte für Deutsch und `vps.butzies.de`. |
+| `preseed/url` | Wird durch den URL-Dialog gesetzt. |
+
+Für einen anderen geprüften Commit erzeugt `sh scripts/install-command.sh <Commit-SHA>`
+die vollständige alternative Bootzeile mit `priority=high`. Ohne Argument
+verwendet das Skript den lokalen Git-Stand `HEAD`, der noch unveröffentlicht sein kann.
 
 ## Speicheraufteilung
 
@@ -196,15 +233,21 @@ docker run --rm --network none --cap-add NET_ADMIN myvps-check:local
 python3 tests/check-network.py
 ```
 
-Sie prüfen unter anderem Shell-Syntax, Preseed-Syntax, effektive SSH-/APT-Werte,
-nftables-Syntax und das Benachrichtigungsverhalten ohne echte Mails. Der Netzwerk-
-test startet kurz einen weiteren lokalen Container ohne veröffentlichte Hostports
+Die Tests gleichen die kopierbare URL mit README, Bootzeile und Prüfbericht ab
+und erkennen einen versehentlich angehängten Zeilenumbruch. Sie prüfen außerdem
+Shell-, Preseed- und nftables-Syntax, effektive SSH-/APT-Werte sowie die
+Benachrichtigungen ohne echte Mails. Der Netzwerktest startet kurz einen
+weiteren lokalen Container ohne veröffentlichte Hostports
 und prüft Portweiterleitungen, SSH-Anmeldung und die su-Beschränkung. Ein lokaler
 VM-Test ist zusätzlich nötig, um Passwortdialoge, Partitionierung und den
 vollständigen Installerablauf zu prüfen. Siehe [Prüfbericht](docs/REVIEW.md).
 
 ## Quellen
 
+- [Debian-Startmenü und Bootparameter](https://www.debian.org/releases/trixie/amd64/ch05s01.de.html#boot-screen)
+- [Debian-Installer im automatisierten Modus](https://www.debian.org/releases/trixie/amd64/apbs02.de.html#preseed-auto)
+- [Remmina zur Übertragung der Zwischenablage als Tastendrücke](https://remmina.gitlab.io/remminadoc.gitlab.io/rcw_8c_source.html#l02094)
+- [GNOME-Tastaturbelegung wechseln](https://help.gnome.org/gnome-help/keyboard-layouts.html.de)
 - [Debian: Preseeding](https://www.debian.org/releases/trixie/amd64/apbs04.en.html)
 - [Pangolin: Containerkonfiguration](https://docs.pangolin.net/self-host/manual/docker-compose)
 - [Pangolin: Netzwerk und Ports](https://docs.pangolin.net/self-host/dns-and-networking)
