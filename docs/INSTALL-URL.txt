@@ -1,1 +1,1 @@
-https://raw.githubusercontent.com/peedy2495/myVPS/b5b27dae94276088ecabdcace985f39eeda1914c/preseed.cfg
+https://raw.githubusercontent.com/peedy2495/myVPS/728636adb0d614af1a932c65f50c06a7ab5c7c0a/preseed.cfg

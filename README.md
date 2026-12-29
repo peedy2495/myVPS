@@ -3,6 +3,9 @@
 Debian-13-Autoinstallation für einen 1blu Eco VPS mit 2 CPU-Kernen, 4 GB RAM
 und einer leeren VirtIO-SSD `/dev/vda` mit 64 GB. Die Konfiguration bereitet
 eine spätere Pangolin-Installation mit Podman und systemd vor.
+`vps.butzies.de` ist der lokale Hostname des Servers. Für diesen Namen ist
+kein öffentlicher DNS-Eintrag vorgesehen. Der SSH-Zugang erfolgt über die
+statische IPv4-Adresse aus dem 1blu-Panel.
 
 **Die Installation löscht `/dev/vda` vollständig. Nicht auf einem bestehenden
 System ausführen.** Es werden keine Pangolin-Images geladen oder Container gestartet.
@@ -22,7 +25,7 @@ System ausführen.** Es werden keine Pangolin-Images geladen oder Container gest
    ohne `preseed/url=` und ohne zusätzliche Bootparameter.
 
 ```text
-https://raw.githubusercontent.com/peedy2495/myVPS/b5b27dae94276088ecabdcace985f39eeda1914c/preseed.cfg
+https://raw.githubusercontent.com/peedy2495/myVPS/728636adb0d614af1a932c65f50c06a7ab5c7c0a/preseed.cfg
 ```
 
 **Vor Enter die vollständige URL prüfen.** Bei einem Tippfehler die Eingabe
@@ -59,11 +62,17 @@ geleerte Feld erneut einfügen. Vor dem Bestätigen besonders auf `https://`,
    Konfiguration in der Installer-Konsole prüfen und den Fehler beheben.
 3. Der Installer schaltet den VPS aus. Im 1blu-Panel die ISO auswerfen,
    die Festplatte als Bootmedium wählen und den VPS manuell starten.
-4. Den SSH-Hostkey über die 1blu-Konsole vergleichen. Falls der DNS-Eintrag
-   noch fehlt, beim ersten Login die statische IPv4-Adresse verwenden.
+4. Den SSH-Hostkey über die 1blu-Konsole vergleichen. Vom eigenen Rechner
+   aus die Verbindung zur statischen IPv4-Adresse herstellen.
+
+```bash
+read -r -p 'IPv4 des VPS: ' vps_ip
+ssh -p 22822 "sysadmin@$vps_ip"
+```
+
+Auf dem VPS als `sysadmin` zu root wechseln und den Mailversand einrichten.
 
 ```sh
-ssh -p 22822 sysadmin@vps.butzies.de
 su -
 vps-configure-mail
 ```
@@ -108,7 +117,7 @@ der Debian-Installer rechnet in dezimalen MB, LVM rundet auf Extents.
 | `/var/tmp` | 1 GiB | Persistente temporäre Dateien |
 | Swap | 2 GiB | Speicherdruck abfedern, keine Hibernation |
 | `/srv` | 28 GiB | Sämtliche Podman-Images, Layer, Volumes und Anwendungsdaten |
-| Freie LVM-Reserve | etwa 7 GiB | Spätere gezielte Vergrößerung |
+| Freie LVM-Reserve | 11,49 GiB auf dem VPS | Auf der kleineren Testplatte mit 64 GB waren es 7,10 GiB. |
 
 Der Installer verwendet kurzzeitig ein zusätzliches, leeres Volume `/reserve`,
 weil partman den Restplatz dem letzten Volume zuweist. Die Abschlusskonfiguration
@@ -122,7 +131,8 @@ in `/srv/containers/storage`. Logs und Auditdaten haben `nodev,nosuid,noexec`,
 `/srv` hat `nodev,nosuid`, bleibt aber ausführbar für Container-Images.
 
 Das Journal ist auf 512 MiB und 14 Tage begrenzt, mit Rate-Limit und 1 GiB
-freizuhaltendem Platz im Log-Dateisystem. Auditlogs rotieren mit bis zu acht
+freizuhaltendem Platz im Log-Dateisystem. Die Weiterleitung an einen zusätzlichen
+Syslog-Dienst ist deaktiviert. Auditlogs rotieren mit bis zu acht
 32-MiB-Dateien. Dateilog-Rotation ist keine harte Echtzeitgrenze; die separaten
 Dateisysteme begrenzen die Auswirkungen zusätzlich. Anwendungsinterne Dateilogs
 müssen beim späteren Deployment ebenfalls begrenzt werden.
@@ -225,7 +235,8 @@ journalctl -u vps-restart-notify.service
 
 ## Lokale Prüfung
 
-Die Tests laufen ausschließlich auf einem wegwerfbaren Debian-Container:
+Docker wird nur auf dem Entwicklungsrechner und in der CI für kurzlebige
+Debian-Testcontainer verwendet. Auf dem VPS ist Podman vorgesehen.
 
 ```sh
 docker build -f tests/Dockerfile -t myvps-check:local .
@@ -234,7 +245,9 @@ python3 tests/check-network.py
 ```
 
 Die Tests gleichen die kopierbare URL mit README, Bootzeile und Prüfbericht ab
-und erkennen einen versehentlich angehängten Zeilenumbruch. Sie prüfen außerdem
+und erkennen einen versehentlich angehängten Zeilenumbruch. Sie simulieren
+die Rechte im GitHub-Archiv und prüfen die Zielrechte, die vollständige
+Logrotate-Konfiguration und die Syslog-Einstellung. Sie prüfen außerdem
 Shell-, Preseed- und nftables-Syntax, effektive SSH-/APT-Werte sowie die
 Benachrichtigungen ohne echte Mails. Der Netzwerktest startet kurz einen
 weiteren lokalen Container ohne veröffentlichte Hostports

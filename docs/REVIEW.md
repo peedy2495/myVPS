@@ -1,13 +1,44 @@
 # Prüfung und zusätzliches Review
 
-Abgeschlossen am 29.12.2026. Installationsstand:
-`b5b27dae94276088ecabdcace985f39eeda1914c`.
+Stand vom 29.12.2026. Für Neuinstallationen gilt der Commit
+`728636adb0d614af1a932c65f50c06a7ab5c7c0a`.
 Für **Advanced options → Automated install** ist die
 [reine URL](INSTALL-URL.txt) vorgesehen. Die [alternativen Bootparameter](INSTALL-BOOT.txt)
 verweisen auf denselben Commit.
 
-Die zusätzliche Code- und Konfigurationsprüfung ergab nach den unten beschriebenen
-Korrekturen keine offenen blockierenden Befunde für die Vorbereitung des VPS.
+## Nachprüfung auf dem 1blu-VPS
+
+Die Installation mit `b5b27dae94276088ecabdcace985f39eeda1914c` wurde
+abgeschlossen. Nach dem Start vom Datenträger wurden drei Abweichungen
+festgestellt. Die gezielten Korrekturen wurden zunächst in einer isolierten
+VM und danach auf dem laufenden VPS geprüft. Die ursprüngliche Installation
+und ihr Revisionsnachweis blieben erhalten.
+
+1. **Dateirechte und Logrotation.** Das GitHub-Archiv liefert gruppenschreibbare
+   Verzeichnisse und Dateien. Beim Kopieren mit `cp -a` gingen diese Rechte
+   auf Systemverzeichnisse über. Logrotate verwarf die Regel `vps-local`.
+   Der Installer setzt jetzt pro Datei einen festen Modus und erhält vorhandene
+   Verzeichnisrechte. Auf dem VPS wurden die betroffenen Rechte berichtigt.
+   Die Prüfung von `/etc/logrotate.conf` mit `--debug` bezog die Regel ein
+   und endete mit Status 0.
+2. **Journal.** Debians `syslog.conf` setzte die Weiterleitung nach der
+   Projektkonfiguration erneut auf `yes`. Eine [lokale Maskierung](https://manpages.debian.org/trixie/systemd/journald.conf.5.en.html)
+   deaktiviert diese Vorgabe. Nach dem Neustart von `systemd-journald` war
+   nur `ForwardToSyslog=no` gesetzt. Die Größen- und Zeitgrenzen blieben aktiv.
+3. **IPv6-Redirects.** Zusätzlich zu `all` und `default` wird die Einstellung
+   [pro Schnittstelle angewendet](https://manpages.debian.org/trixie/systemd/sysctl.d.5.en.html).
+   Auf dem VPS meldeten alle Schnittstellen einschließlich `ens3` den Wert 0.
+
+Eine neue SSH-Verbindung mit Schlüssel gelang. Die Boot-ID blieb unverändert,
+systemd meldete keine fehlgeschlagenen Units. Die aktiven Firewall-Regeln
+enthielten die beiden Drop-Policies und vier Web-Weiterleitungen. Die neun
+Audit-Regeln waren geladen. Die freie LVM-Reserve auf dem VPS mit 64 GiB
+betrug 11,49 GiB. Der Hostname ist nur lokal vorgesehen.
+
+Für den neuen Installationsstand wurde das von GitHub geladene Quellarchiv
+mit dem Git-Stand abgeglichen. In einem separaten Debian-13-Container wurde
+die Zielkonfiguration direkt aus diesem Archiv ausgeführt. Verzeichnisrechte,
+Logrotation, Journalvorgaben und SSH-Konfiguration bestanden die Prüfung.
 
 ## Start über das BIOS-Menü
 
@@ -27,7 +58,7 @@ per DHCP. Der manuelle IPv4-Dialog vor der URL-Eingabe wurde an der 1blu-Konsole
 beobachtet. Die Übertragung über Remmina und die Korrektur von `?` zu `/` wurden
 in der VM nicht getestet.
 
-## Weitere Nachweise
+## Weitere Nachweise aus Container und VM
 
 | Prüfung | Ergebnis |
 |---|---|
@@ -40,7 +71,8 @@ in der VM nicht getestet.
 | Root-SSH und SSH-Passwortanmeldung | Abgewiesen |
 | su zu root | sysadmin erlaubt; anderer Benutzer trotz richtigem Root-Passwort abgewiesen |
 | Native Debian-Installer-Auswahl des Abschaltbefehls | Exit-Code 22 = poweroff; kein reboot |
-| GitHub Actions für den Installationsstand | [Erfolgreich](https://github.com/peedy2495/myVPS/actions/runs/52531228810) |
+| GitHub Actions für den korrigierten Stand `728636a` | [Erfolgreich](https://github.com/peedy2495/myVPS/actions/runs/52602484045) |
+| GitHub Actions für den ursprünglichen Stand `b5b27da` | [Erfolgreich](https://github.com/peedy2495/myVPS/actions/runs/52531228810) |
 
 Zusätzlich lief Debian 13.8 Netinst auf einer lokalen KVM-VM mit 2 CPU-Kernen,
 4 GiB RAM und einer 64.000.000.000 Byte großen VirtIO-Platte. Das originale
@@ -96,10 +128,11 @@ leeren Platte wiederholt. Die Abschaltentscheidung wurde separat am nativen
 Installer-Code geprüft. Der serielle Testlauf verwendete Englisch. Der separate
 Menütest bestätigte die Umstellung auf Deutsch nach dem Abruf der Preseed-Datei.
 
-Eine abgeschlossene Installation auf dem 1blu-VPS und ein UEFI-Bootversuch
-sind nicht nachgewiesen. Pangolin, Gerbil und Traefik werden erst später
+Der korrigierte Installer wurde nicht erneut auf eine leere VPS-Platte
+angewendet. Ein Neustart des VPS nach der Korrektur und ein UEFI-Bootversuch
+fanden nicht statt. Pangolin, Gerbil und Traefik werden erst später
 installiert. Dann sind Integration, Tunnel, HTTPS-Zertifikate und Pfadrouting zu prüfen.
-Für den echten Zoho-Versand fehlt noch das erst auf dem VPS einzugebende Passwort.
+Die Zustellung über Zoho wurde bei der Nachprüfung nicht getestet.
 
 Passwörter, Passwort-Hashes, private Schlüssel und lokale Testartefakte sind nicht
 versioniert. Die einzigen versionierten SSH-Schlüssel sind die bereitgestellten
