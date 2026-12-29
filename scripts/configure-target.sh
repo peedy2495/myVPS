@@ -51,10 +51,26 @@ PY
     rmdir /reserve
 fi
 
-cp -a "$source_dir/rootfs/." /
+# GitHub tarballs contain group-writable files and directories. Install only
+# individual files, never archive metadata on /, /etc or package directories.
+(
+    cd "$source_dir/rootfs"
+    find . -type f -print0 | while IFS= read -r -d '' file; do
+        case "$file" in
+            ./usr/local/sbin/vps-*) mode=0755 ;;
+            ./etc/audit/rules.d/*) mode=0640 ;;
+            *) mode=0644 ;;
+        esac
+        install -D -o root -g root -m "$mode" -- "$file" "/${file#./}"
+    done
+)
+# Debian's syslog.conf sorts after 90-vps.conf and would re-enable forwarding.
+syslog_override=/etc/systemd/journald.conf.d/syslog.conf
+if [[ $(readlink "$syslog_override" || true) != /dev/null ]]; then
+    ln -sT /dev/null "$syslog_override"
+fi
 install -d -m 0700 -o root -g root /etc/msmtp
 ln -sfn /etc/msmtp/zoho.conf /etc/msmtprc
-chmod 0755 /usr/local/sbin/vps-*
 install -d -m 0700 -o sysadmin -g sysadmin /home/sysadmin/.ssh
 cat "${keys[@]}" > /home/sysadmin/.ssh/authorized_keys
 chown sysadmin:sysadmin /home/sysadmin/.ssh/authorized_keys

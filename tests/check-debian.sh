@@ -11,7 +11,30 @@ printf '%s' "$url" | cmp - docs/INSTALL-URL.txt
 grep -Fxq "$url" README.md
 grep -Fq "$revision" docs/REVIEW.md
 sh scripts/install-command.sh "$revision" | cmp - docs/INSTALL-BOOT.txt
+# Reproduce the permissions of GitHub's source archive in this disposable copy.
+chmod -R g+w rootfs
+parents=(/ /etc /usr /usr/local /etc/ssh /etc/audit /etc/audit/rules.d /etc/logrotate.d)
+stat -c '%u:%g %a %n' "${parents[@]}" > /tmp/parent-modes
 bash scripts/configure-target.sh
+stat -c '%u:%g %a %n' "${parents[@]}" | cmp - /tmp/parent-modes
+while IFS= read -r -d '' source; do
+    target=${source#rootfs}
+    case "$target" in
+        /usr/local/sbin/vps-*) mode=755 ;;
+        /etc/audit/rules.d/*) mode=640 ;;
+        *) mode=644 ;;
+    esac
+    test "$(stat -c '%u:%g %a' "$target")" = "0:0 $mode"
+    cmp "$source" "$target"
+done < <(find rootfs -type f -print0)
+logrotate --debug --state /dev/null /etc/logrotate.conf > /tmp/rotation-check 2>&1 || {
+    cat /tmp/rotation-check >&2
+    exit 1
+}
+grep -q 'reading config file vps-local' /tmp/rotation-check
+test "$(readlink /etc/systemd/journald.conf.d/syslog.conf)" = /dev/null
+test "$(systemd-analyze cat-config systemd/journald.conf | grep '^ForwardToSyslog=')" = ForwardToSyslog=no
+/usr/lib/systemd/systemd-sysctl --cat-config | grep -Fx 'net.ipv6.conf.*.accept_redirects = 0'
 shellcheck scripts/*.sh rootfs/usr/local/sbin/vps-configure-mail tests/check-debian.sh
 python3 -B -m unittest discover -s tests -p 'test_*.py' -v
 debconf-set-selections --checkonly preseed.cfg
