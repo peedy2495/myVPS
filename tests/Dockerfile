@@ -1,6 +1,7 @@
 FROM debian:13
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN printf 'msmtp msmtp/apparmor boolean true\n' | debconf-set-selections \
+    && apt-get update && apt-get install -y --no-install-recommends \
     openssh-server ca-certificates curl gnupg podman passt uidmap fuse-overlayfs \
     dbus-user-session slirp4netns nftables apparmor apparmor-utils auditd \
     audispd-plugins logrotate unattended-upgrades needrestart msmtp-mta bsd-mailx \

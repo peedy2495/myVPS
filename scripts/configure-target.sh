@@ -45,7 +45,9 @@ path = Path('/etc/fstab')
 path.write_text('\n'.join(line for line in path.read_text().splitlines()
                           if not (len(line.split()) >= 2 and line.split()[1] == '/reserve')) + '\n')
 PY
-    lvremove --yes /dev/vg_vps/reserve
+    # The installer chroot cannot reliably receive the target LVM udev cookies.
+    # Kernel/metadata changes are synchronous; do not wait on target udev rules.
+    lvremove --yes --noudevsync /dev/vg_vps/reserve
     rmdir /reserve
 fi
 

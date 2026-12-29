@@ -18,6 +18,7 @@ apt-config dump > /tmp/apt-effective
 grep -q 'Unattended-Upgrade::Automatic-Reboot "false"' /tmp/apt-effective
 grep -q 'Unattended-Upgrade::Automatic-Reboot-WithUsers "false"' /tmp/apt-effective
 perl -c /etc/needrestart/conf.d/90-vps.conf
+test ! -e /etc/apparmor.d/disable/usr.bin.msmtp
 python3 - <<'PY'
 from pathlib import Path
 import tomllib
